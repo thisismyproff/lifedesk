@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/lifedesk
+    username: lifedesk
+    password: lifedesk
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  ai:
+    google:
+      genai:
+        api-key: AQ.Ab8RN6KElNi-e2qOP928S-LSdtQ4Ul22-Sos-ItWghizmeBZsg
+        chat:
+          options:
+            model: gemini-3.5-flash-lite

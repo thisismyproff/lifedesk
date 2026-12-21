@@ -1,0 +1,24 @@
+# Secrets
+.env
+*.local.yml
+application-local.yml
+
+# Backend (Maven/Gradle)
+LifeDeskBackend/target/
+LifeDeskBackend/build/
+LifeDeskBackend/.gradle/
+
+# Frontend
+LifeDeskFrontend/node_modules/
+LifeDeskFrontend/dist/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs and uploads
+*.log
+uploads/
