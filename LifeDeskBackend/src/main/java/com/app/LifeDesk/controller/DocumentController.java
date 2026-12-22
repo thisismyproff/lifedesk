@@ -39,4 +39,12 @@ public class DocumentController {
     public List<DocumentService.ChunkInfo> chunks(@PathVariable long id) {
         return service.chunks(id);
     }
+
+
+    @GetMapping("/search")
+    public List<DocumentService.SearchHit> search(@RequestParam String q,
+                                                  @RequestParam(defaultValue = "4") int k) {
+        return service.search(q, k);
+    }
+
 }

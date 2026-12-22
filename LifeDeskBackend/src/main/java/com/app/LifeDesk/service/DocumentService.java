@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 
 import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.core.io.ByteArrayResource;
@@ -20,8 +21,11 @@ public class DocumentService {
             .withChunkSize(500)
             .build();
 
-    public DocumentService(JdbcClient jdbc) {
+    private final EmbeddingModel embeddingModel;
+
+    public DocumentService(JdbcClient jdbc, EmbeddingModel embeddingModel) {
         this.jdbc = jdbc;
+        this.embeddingModel = embeddingModel;
     }
 
     public record DocumentInfo(long id, String filename, int pageCount, int chunkCount) {}
@@ -32,7 +36,12 @@ public class DocumentService {
         var resource = new ByteArrayResource(file.getBytes());
         List<Document> pages = new PagePdfDocumentReader(resource).get();
 
-        List<Document> chunks = splitter.apply(pages).stream()
+        List<Document> cleanedPages = pages.stream()
+                .map(p -> p.mutate().text(clean(p.getText())).build())
+                .toList();
+
+
+        List<Document> chunks = splitter.apply(cleanedPages).stream()
                 .filter(d -> d.getText() != null && !d.getText().isBlank())
                 .toList();
 
@@ -49,16 +58,19 @@ public class DocumentService {
                 .param("pages", pages.size())
                 .query(Long.class).single();
 
-        int index = 0;
-        for (Document chunk : chunks) {
+        List<float[]> vectors = embeddingModel.embed(
+                chunks.stream().map(Document::getText).toList());
+        for (int i = 0; i < chunks.size(); i++) {
+            Document chunk = chunks.get(i);
             Object page = chunk.getMetadata().get("page_number");
             Integer pageNumber = page instanceof Number n ? n.intValue() : null;
             jdbc.sql("""
-                    INSERT INTO chunks (document_id, chunk_index, page_number, content)
-                    VALUES (:doc, :idx, :page, :content)
-                    """)
+        INSERT INTO chunks (document_id, chunk_index, page_number, content, embedding)
+        VALUES (:doc, :idx, :page, :content, CAST(:emb AS vector))
+        """)
                     .param("doc", docId)
-                    .param("idx", index++)
+                    .param("emb", toPgVector(vectors.get(i)))
+                    .param("idx", i)
                     .param("page", pageNumber)
                     .param("content", chunk.getText())
                     .update();
@@ -89,5 +101,41 @@ public class DocumentService {
                         (Integer) rs.getObject("page_number"),
                         rs.getString("content")))
                 .list();
+    }
+
+    private static String toPgVector(float[] v) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < v.length; i++) {
+            if (i > 0) sb.append(',');
+            sb.append(v[i]);
+        }
+        return sb.append(']').toString();
+    }
+
+    public record SearchHit(long documentId, int chunkIndex, Integer pageNumber,
+                            double score, String content) {}
+
+    public List<SearchHit> search(String question, int k) {
+        String q = toPgVector(embeddingModel.embed(question));
+        return jdbc.sql("""
+            SELECT document_id, chunk_index, page_number, content,
+                   1 - (embedding <=> CAST(:q AS vector)) AS score
+            FROM chunks
+            WHERE embedding IS NOT NULL
+            ORDER BY embedding <=> CAST(:q AS vector)
+            LIMIT :k
+            """)
+                .param("q", q).param("k", k)
+                .query((rs, n) -> new SearchHit(
+                        rs.getLong("document_id"), rs.getInt("chunk_index"),
+                        (Integer) rs.getObject("page_number"),
+                        rs.getDouble("score"), rs.getString("content")))
+                .list();
+    }
+    private static String clean(String s) {
+        return s.replaceAll("[ \\t]+", " ")
+                .replaceAll(" ?\\n ?", "\n")
+                .replaceAll("\\n{3,}", "\n\n")
+                .trim();
     }
 }
