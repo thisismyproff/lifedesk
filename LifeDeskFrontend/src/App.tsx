@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import Documents  from './Documents'
 
 function App() {
   const [question, setQuestion] = useState('')
@@ -50,20 +51,23 @@ function App() {
   }
 
   return (
-    <div>
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask a question..."
-        />
-        <button type="submit" disabled={loading}>
-          {loading ? 'Asking...' : 'Ask'}
-        </button>
-      </form>
-      <p>{answer}</p>
-    </div>
+    <>
+      <div>
+        <form onSubmit={handleSubmit}>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask a question..."
+          />
+          <button type="submit" disabled={loading}>
+            {loading ? 'Asking...' : 'Ask'}
+          </button>
+        </form>
+        <p>{answer}</p>
+      </div>
+      <div><Documents /></div>
+    </>
   )
 }
 
