@@ -1,4 +1,4 @@
-package com.app.LifeDesk.controllers;
+package com.app.LifeDesk.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
